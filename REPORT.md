@@ -186,12 +186,7 @@ Redis is implemented as an essential middleware. Every external API call (VirusT
     - **How it works:** Environment variable validation on startup.
     - **APIs:** Internal logic.
 
-26. **SpiderFoot OSINT Automation (Experimental)**
-    - **What it does:** Automates deep-dive OSINT gathering.
-    - **How it works:** Connects to a local SpiderFoot instance via its REST API.
-    - **APIs:** SpiderFoot Local API.
-
-27. **Alert System**
+26. **Alert System**
     - **What it does:** Automatically sends notifications when an IOC risk score crosses a predefined threshold.
     - **How it works:** After the Risk Scoring Engine calculates the IOC risk score, the backend checks configured alert rules. If the score is equal to or greater than the threshold, alerts are generated through selected channels such as Email, Slack, Discord, Telegram, and Dashboard notifications.
     - **Alert Channels:** Email alert, Slack webhook, Discord webhook, Telegram bot, Dashboard notification.
@@ -300,7 +295,6 @@ GEMINI_API_KEY=your_key
 
 ## 8. FUTURE IMPROVEMENTS
 
-- **SpiderFoot Integration:** Fully integrate the local SpiderFoot REST API into the dashboard to trigger deep OSINT footprinting directly from the UI without leaving ThreatMap.
 - **Cloud Deployment:** Containerize the application using Docker Compose and deploy to Railway or AWS ECS for high availability.
 - **RBAC (Role-Based Access Control):** Implement JWT authentication to allow multiple analysts to maintain private watchlists and notes.
 - **Webhook Alerts:** Push notifications to Slack/Discord when an IOC on the watchlist suddenly spikes in its risk score.
