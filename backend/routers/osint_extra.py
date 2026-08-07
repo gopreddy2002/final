@@ -468,23 +468,12 @@ async def enumerate_dns_records(domain: str):
         return {"domain": domain, "records": {}, "status": "error", "detail": str(e)}
 
 # ─────────────────────────────────────────
-# 11. SHODAN INTEGRATION (MOCK)
+# 11. SHODAN INTEGRATION
 # ─────────────────────────────────────────
 @router.get("/shodan/{ip}")
 async def shodan_lookup(ip: str):
-    """Mock Shodan endpoint to demonstrate IoT/Server vulnerabilities."""
-    await asyncio.sleep(0.5) # Simulate API latency
-    return {
-        "ip": ip,
-        "os": "Linux 4.x",
-        "isp": "Amazon.com, Inc.",
-        "vulns": ["CVE-2021-44228", "CVE-2019-11043", "CVE-2023-23397"] if int(ip.split(".")[-1]) % 2 == 0 else [],
-        "banners": [
-            {"port": 22, "data": "SSH-2.0-OpenSSH_8.2p1 Ubuntu-4ubuntu0.5"},
-            {"port": 80, "data": "HTTP/1.1 200 OK\r\nServer: nginx/1.18.0"}
-        ],
-        "status": "success"
-    }
+    from services.shodan import shodan_service
+    return await shodan_service.lookup_ip(ip)
 
 # ─────────────────────────────────────────
 # 12. DARK WEB MENTIONS (MOCK)

@@ -35,7 +35,12 @@ class Settings(BaseSettings):
     
     # Optional Keys
     GROQ_API_KEY: Optional[str] = None
+    CENSYS_API_ID: Optional[str] = None
+    CENSYS_API_SECRET: Optional[str] = None
+    THREATFOX_API_KEY: Optional[str] = None
     SHODAN_API_KEY: Optional[str] = None
+    XAI_API_KEY: Optional[str] = None
+    OPENAI_API_KEY: Optional[str] = None
     
     class Config:
         env_file = ".env"

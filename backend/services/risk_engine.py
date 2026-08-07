@@ -4,11 +4,14 @@ from typing import Dict, Any
 logger = logging.getLogger(__name__)
 
 class RiskEngine:
-    def calculate_risk(self, indicator_type: str, vt_data: Dict[str, Any], abuse_data: Dict[str, Any] = None, greynoise_data: Dict[str, Any] = None) -> Dict[str, Any]:
+    def calculate_risk(self, indicator_type: str, vt_data: Dict[str, Any], abuse_data: Dict[str, Any] = None, greynoise_data: Dict[str, Any] = None, threatfox_data: Dict[str, Any] = None, censys_data: Dict[str, Any] = None, shodan_data: Dict[str, Any] = None) -> Dict[str, Any]:
         if abuse_data is None:
             abuse_data = {}
         if greynoise_data is None:
             greynoise_data = {}
+        threatfox_data = threatfox_data or {}
+        censys_data = censys_data or {}
+        shodan_data = shodan_data or {}
             
         score = 0
         reasons = []
@@ -75,12 +78,31 @@ class RiskEngine:
                 (gn_score * 0.25)
         final = round(final)
 
+        # Add only verified provider evidence; unavailable/not-found responses contribute nothing.
+        evidence_adjustment = 0
+        if threatfox_data.get("status") == "success" and threatfox_data.get("results"):
+            evidence_adjustment += min(20, len(threatfox_data["results"]) * 5)
+            reasons.append(f"ThreatFox: {len(threatfox_data['results'])} matches")
+        if censys_data.get("status") == "success":
+            result = censys_data.get("result") or {}
+            services = result.get("services") or []
+            if services:
+                evidence_adjustment += min(10, len(services))
+                reasons.append(f"Censys: {len(services)} observed services")
+        if shodan_data.get("status") == "success":
+            raw = shodan_data.get("raw") or {}
+            vulns = raw.get("vulns") or []
+            if vulns:
+                evidence_adjustment += min(20, len(vulns) * 5)
+                reasons.append(f"Shodan: {len(vulns)} vulnerabilities")
         # HARD CAPS — cannot be overridden
         if vt_malicious == 0 and abuse_score < 10:
             final = min(final, 15)
         if vt_malicious == 0 and abuse_score == 0 \
            and gn_score == 0:
             final = 0
+        # Provider evidence is applied after baseline caps, so real findings are not discarded.
+        final = min(100, final + evidence_adjustment)
 
         # Risk level
         if final < 30:
@@ -122,7 +144,8 @@ class RiskEngine:
             "components": {
                 "vt_score": vt_score,
                 "abuse_score": abuse_score,
-                "greynoise_score": gn_score
+                "greynoise_score": gn_score,
+                "provider_evidence_adjustment": evidence_adjustment
             },
             "vt_malicious": vt_malicious,
             "abuse_score": abuse_score,
