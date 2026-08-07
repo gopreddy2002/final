@@ -31,24 +31,28 @@ export default function Dashboard() {
     queryKey: ['dashboardStats'],
     queryFn: () => api.getDashboardStats(),
     staleTime: 30000, // 30s cache
+    refetchInterval: 30000,
   });
 
   const { data: activity, isLoading: activityLoading } = useQuery({
     queryKey: ['scanActivity'],
     queryFn: () => api.getScanActivity(),
     staleTime: 60000,
+    refetchInterval: 60000,
   });
 
   const { data: topIocs, isLoading: topIocsLoading } = useQuery({
     queryKey: ['topIocs'],
     queryFn: () => api.getTopIocs(),
     staleTime: 60000,
+    refetchInterval: 60000,
   });
 
   const { data: apiHealth, isLoading: apiHealthLoading } = useQuery({
     queryKey: ['apiHealth'],
     queryFn: () => api.getApiHealth(),
     staleTime: 60000,
+    refetchInterval: 60000,
   });
 
   const loading = statsLoading || activityLoading || topIocsLoading || apiHealthLoading;

@@ -1,6 +1,7 @@
 import io
 import csv
 import json
+from html import escape
 import logging
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Response, Query
@@ -280,6 +281,48 @@ def _export_pdf(scan: Scan):
     ]))
     
     elements.append(tel_table)
+
+    # Include the complete, timestamped provider evidence in the downloadable
+    # report.  Providers explicitly marked unavailable are retained so the
+    # report never implies that a check succeeded when it did not.
+    elements.append(Paragraph("IV. Provider Status and Evidence", heading_style))
+    provider_rows = [["Provider", "Status", "Evidence summary"]]
+    for provider, evidence in raw.items():
+        if provider in {"ai_insights", "risk_confidence", "risk_analysis"}:
+            continue
+        evidence = evidence if isinstance(evidence, dict) else {"value": evidence}
+        status = str(evidence.get("status", "success" if evidence else "unavailable")).upper()
+        if status == "UNAVAILABLE":
+            summary = evidence.get("message", "No data returned")
+        else:
+            summary = json.dumps(evidence, ensure_ascii=False, default=str)
+        provider_rows.append([provider, status, summary[:1800]])
+    evidence_table = Table(provider_rows, colWidths=[105, 75, 320], repeatRows=1)
+    evidence_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0f172a")),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.HexColor("#38bdf8")),
+        ("BACKGROUND", (0, 1), (-1, -1), colors.HexColor("#1e293b")),
+        ("TEXTCOLOR", (0, 1), (-1, -1), colors.HexColor("#f8fafc")),
+        ("FONTSIZE", (0, 0), (-1, -1), 8),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("GRID", (0, 0), (-1, -1), 1, colors.HexColor("#334155")),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+        ("TOPPADDING", (0, 0), (-1, -1), 6),
+    ]))
+    elements.append(evidence_table)
+
+    risk = raw.get("risk_analysis", {})
+    elements.append(Paragraph("V. Risk Calculation and Confidence", heading_style))
+    elements.append(Paragraph(
+        f"<b>Components:</b> {escape(json.dumps(risk.get('components', {}), default=str))}<br/>"
+        f"<b>Reasons:</b> {escape(' • '.join(str(r) for r in risk.get('reasons', [])) or 'No reasons recorded')}<br/>"
+        f"<b>Confidence:</b> {escape(str(risk.get('confidence_score', raw.get('risk_confidence', {}).get('score', 'Unavailable'))))}% "
+        f"({escape(str(risk.get('confidence_level', raw.get('risk_confidence', {}).get('level', 'Unavailable'))))})",
+        normal_style))
+
+    ai_data = raw.get("ai_insights", {})
+    elements.append(Paragraph("VI. AI Insights and Recommendations", heading_style))
+    elements.append(Paragraph(escape(json.dumps(ai_data, ensure_ascii=False, default=str)).replace("\n", "<br/>"), normal_style))
     
     # Footer Note
     elements.append(Spacer(1, 50))
@@ -554,4 +597,3 @@ def export_to_drive(request: DriveUploadRequest, db: Session = Depends(get_db)):
     except Exception as e:
         logger.error(f"Failed to upload file to Google Drive: {e}")
         raise HTTPException(status_code=500, detail="Failed to upload report to Google Drive.")
-

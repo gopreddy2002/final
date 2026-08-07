@@ -116,7 +116,8 @@ async def analyze_domain(payload: ScanCreate, db: Session = Depends(get_db)):
             "whoisjson": whoisjson_res,
             "domainscan": domainscan_res,
             "historical_whois_changes": whois_changes,
-            "risk_confidence": {"score": risk_results.get("confidence_score", 0), "level": risk_results.get("confidence_level", "LOW")}
+            "risk_confidence": {"score": risk_results.get("confidence_score", 0), "level": risk_results.get("confidence_level", "LOW")},
+            "risk_analysis": risk_results
         }
 
         # 4. Request AI brief — isolated, never crashes the route

@@ -80,7 +80,8 @@ async def analyze_url(payload: ScanCreate, db: Session = Depends(get_db)):
             "alienvault_otx": otx_res,
             "whoisjson": whoisjson_res,
             "domainscan": domainscan_res,
-            "risk_confidence": {"score": risk_results.get("confidence_score", 0), "level": risk_results.get("confidence_level", "LOW")}
+            "risk_confidence": {"score": risk_results.get("confidence_score", 0), "level": risk_results.get("confidence_level", "LOW")},
+            "risk_analysis": risk_results
         }
 
         # Phishing Kit Fingerprinting (DOM/Header Analysis)

@@ -7,6 +7,12 @@ export interface ScanResponse {
   summary: string;
   raw_data: Record<string, any> | null;
   created_at: string;
+  risk_analysis?: {
+    reasons?: string[];
+    components?: Record<string, number>;
+    confidence_score?: number;
+    confidence_level?: string;
+  };
   linked_actors?: {
     name: string;
     country: string;

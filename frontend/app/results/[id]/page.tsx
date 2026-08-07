@@ -183,6 +183,7 @@ export default function ResultsPage({ params }: { params: { id: string } }) {
   const whois = raw.whois_records || {};
   const ssl = raw.ssl_metadata || {};
   const ai = raw.ai_insights || {};
+  const riskAnalysis = raw.risk_analysis || {};
 
   // Determine if location coordinates are available
   const ipinfo = raw.ipinfo || {};
@@ -252,7 +253,23 @@ export default function ResultsPage({ params }: { params: { id: string } }) {
   const plainEnglish = getPlainEnglishSummary(scan.risk_score);
 
   // count active feeds
-  const activeFeedCount = [vt, abuse, gn, otx, urlscan].filter(f => Object.keys(f).length > 0).length || 5;
+  const activeFeedCount = [vt, abuse, gn, otx, urlscan, raw.threatfox, raw.censys, raw.shodan]
+    .filter(f => f && f.status !== "unavailable" && Object.keys(f).length > 0).length;
+  const providerEvidence = [
+    ["ThreatFox", raw.threatfox, "Threat intelligence malware matches", "search"],
+    ["Censys", raw.censys, "Observed internet services", "dns"],
+    ["Shodan", raw.shodan, "Host and vulnerability evidence", "lan"],
+  ] as const;
+  const providerStatus = (value: any) => value && value.status !== "unavailable" && Object.keys(value).length > 0
+    ? String(value.status || "success").toUpperCase() : "UNAVAILABLE";
+  const providerSummary = (value: any) => {
+    if (!value || value.status === "unavailable") return value?.message || "Provider did not return data.";
+    const results = value.results || value.result?.services || value.matches;
+    if (Array.isArray(results)) return `${results.length} evidence record(s) returned.`;
+    if (value.raw?.vulns && Array.isArray(value.raw.vulns)) return `${value.raw.vulns.length} vulnerability record(s) returned.`;
+    return "Provider returned data; see evidence below.";
+  };
+  const providerTimestamp = (value: any) => value?.timestamp || value?.checked_at || value?.queried_at || value?.created_at;
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 pb-12 px-4 md:px-8 mt-6">
@@ -467,9 +484,9 @@ export default function ResultsPage({ params }: { params: { id: string } }) {
             <p className="text-[10px] font-mono-sm uppercase text-on-surface-variant tracking-wider mb-2">Score Breakdown</p>
 
             {[
-              { label: "VirusTotal",   desc: "90+ AV engines",  weight: 40, score: vtScore,    color: "bg-primary" },
-              { label: "AbuseIPDB",    desc: "Community abuse", weight: 35, score: abuseScore,  color: "bg-orange-500" },
-              { label: "GreyNoise",    desc: "Noise scanning",  weight: 25, score: gnScore,     color: "bg-yellow-500" },
+              { label: "VirusTotal",   desc: "90+ AV engines",  weight: 40, score: riskAnalysis.components?.vt_score ?? vtScore,    color: "bg-primary" },
+              { label: "AbuseIPDB",    desc: "Community abuse", weight: 35, score: riskAnalysis.components?.abuse_score ?? abuseScore,  color: "bg-orange-500" },
+              { label: "GreyNoise",    desc: "Noise scanning",  weight: 25, score: riskAnalysis.components?.greynoise_score ?? gnScore,     color: "bg-yellow-500" },
             ].filter(engine => scan.type === "ip" || engine.label === "VirusTotal").map((engine) => (
               <div key={engine.label}>
                 <div className="flex justify-between text-[10px] font-mono-sm mb-1">
@@ -484,6 +501,11 @@ export default function ResultsPage({ params }: { params: { id: string } }) {
                 </div>
               </div>
             ))}
+            {Array.isArray(riskAnalysis.reasons) && riskAnalysis.reasons.length > 0 && (
+              <div className="pt-2 text-[10px] text-on-surface-variant">
+                <span className="text-white font-bold">Reasons: </span>{riskAnalysis.reasons.join(" • ")}
+              </div>
+            )}
           </div>
           
           {scanHistory.length > 1 && (
@@ -511,14 +533,14 @@ export default function ResultsPage({ params }: { params: { id: string } }) {
                 <h3 className="font-bold text-white text-md font-headline-sm">Gemini Analyst Brief</h3>
               </div>
               <span className="px-2 py-0.5 rounded text-[10px] font-mono-sm font-bold bg-primary/10 text-primary border border-primary/20">
-                AI Confidence: {ai.confidence || "HIGH"}
+                AI Confidence: {ai.confidence || "UNAVAILABLE"}
               </span>
             </div>
             <div>
               <p className="text-[11px] font-mono-sm uppercase text-primary font-bold mb-1">
-                Category: {ai.threat_category || "Botnet C2"}
+                Category: {ai.threat_category || "UNAVAILABLE"}
               </p>
-              <p className="text-sm text-on-surface leading-relaxed">{scan.summary}</p>
+              <p className="text-sm text-on-surface leading-relaxed">{scan.summary || "No AI insight was returned."}</p>
             </div>
             {ai.playbook && ai.playbook.length > 0 ? (
               <div className="mt-4 border-t border-white/5 pt-4">
@@ -549,7 +571,7 @@ export default function ResultsPage({ params }: { params: { id: string } }) {
             ) : null}
           </div>
           <div className="text-[10px] text-on-surface-variant/60 font-mono-sm mt-4 text-right">
-            Generated via Gemini 1.5 Flash - Structured Mode
+            {ai.generated_at ? `Generated ${new Date(ai.generated_at).toLocaleString()}` : "AI generation timestamp unavailable"}
           </div>
         </div>
       </div>
@@ -597,8 +619,8 @@ export default function ResultsPage({ params }: { params: { id: string } }) {
           <DetectionCard
             title="VirusTotal"
             subtitle="Checked by 90+ antivirus engines worldwide"
-            status={`${vt.malicious || 0} / ${(vt.malicious || 0) + (vt.harmless || 0)} flags`}
-            isMalicious={vt.malicious > 0}
+            status={providerStatus(vt)}
+            isMalicious={providerStatus(vt) === "UNAVAILABLE" || vt.malicious > 0}
             iconName="security"
           >
             <div className="text-[11px] font-mono-sm space-y-1 text-on-surface-variant">
@@ -613,13 +635,39 @@ export default function ResultsPage({ params }: { params: { id: string } }) {
             </div>
           </DetectionCard>
 
+          {providerEvidence.map(([name, value, subtitle, icon]) => (
+            <DetectionCard
+              key={name}
+              title={name}
+              subtitle={subtitle}
+              status={providerStatus(value)}
+              isMalicious={value?.status === "success" && (
+                (Array.isArray(value.results) && value.results.length > 0) ||
+                (Array.isArray(value.raw?.vulns) && value.raw.vulns.length > 0)
+              )}
+              iconName={icon}
+            >
+              <p className={`text-[11px] font-mono-sm ${value?.status === "unavailable" || !value ? "text-yellow-400" : "text-on-surface-variant"}`}>
+                {providerSummary(value)}
+              </p>
+              <p className="text-[9px] text-on-surface-variant/60 font-mono-sm">
+                {providerTimestamp(value) ? `Checked ${new Date(providerTimestamp(value)).toLocaleString()}` : "Provider timestamp unavailable"}
+              </p>
+              {value?.status === "success" && (
+                <pre className="text-[9px] text-on-surface-variant whitespace-pre-wrap break-words max-h-28 overflow-auto">
+                  {JSON.stringify(value.results || value.result || value.raw || {}, null, 2)}
+                </pre>
+              )}
+            </DetectionCard>
+          ))}
+
           {/* AbuseIPDB (only IP) */}
           {scan.type === "ip" && (
             <DetectionCard
               title="AbuseIPDB"
               subtitle="Community-sourced abuse reports"
-              status={`${abuse.abuseConfidenceScore || 0}% abuse`}
-              isMalicious={abuse.abuseConfidenceScore > 0}
+              status={providerStatus(abuse)}
+              isMalicious={providerStatus(abuse) === "UNAVAILABLE" || abuse.abuseConfidenceScore > 0}
               iconName="gpp_bad"
             >
               <div className="text-[11px] font-mono-sm space-y-1 text-on-surface-variant">
@@ -640,8 +688,8 @@ export default function ResultsPage({ params }: { params: { id: string } }) {
             <DetectionCard
               title="GreyNoise"
               subtitle="Internet background noise check"
-              status={gn.classification || "unknown"}
-              isMalicious={gn.classification === "malicious"}
+              status={providerStatus(gn)}
+              isMalicious={providerStatus(gn) === "UNAVAILABLE" || gn.classification === "malicious"}
               iconName="hearing"
             >
               <div className="text-[11px] font-mono-sm space-y-1 text-on-surface-variant">
@@ -661,8 +709,8 @@ export default function ResultsPage({ params }: { params: { id: string } }) {
           <DetectionCard
             title="AlienVault OTX"
             subtitle="Global threat intelligence feeds"
-            status={`${otx.pulse_count || 0} pulses`}
-            isMalicious={otx.pulse_count > 0}
+            status={providerStatus(otx)}
+            isMalicious={providerStatus(otx) === "UNAVAILABLE" || otx.pulse_count > 0}
             iconName="hub"
           >
             {otx.tags && otx.tags.length > 0 && (
@@ -703,8 +751,8 @@ export default function ResultsPage({ params }: { params: { id: string } }) {
             <DetectionCard
               title="URLScan Sandbox"
               subtitle="Visual screenshot & link safety check"
-              status={urlscan.overall_status || (urlscan.screenshot_url ? "success" : "pending")}
-              isMalicious={false}
+              status={providerStatus(urlscan)}
+              isMalicious={providerStatus(urlscan) === "UNAVAILABLE"}
               iconName="pageview"
             >
               <div className="relative mt-2 h-24 rounded border border-white/5 overflow-hidden group cursor-zoom-in bg-surface-container-low flex items-center justify-center">

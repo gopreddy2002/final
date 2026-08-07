@@ -116,7 +116,8 @@ async def analyze_ip(payload: ScanCreate, db: Session = Depends(get_db)):
             "threatfox": threatfox_res,
             "censys": censys_res,
             "shodan": shodan_res,
-            "risk_confidence": {"score": risk_results.get("confidence_score", 0), "level": risk_results.get("confidence_level", "LOW")}
+            "risk_confidence": {"score": risk_results.get("confidence_score", 0), "level": risk_results.get("confidence_level", "LOW")},
+            "risk_analysis": risk_results
         }
 
         try:
