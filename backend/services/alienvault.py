@@ -24,9 +24,9 @@ class AlienVaultService:
 
         url = f"{self.base_url}/{slug}/{indicator}/general"
 
-        if not self.api_key or "85a8bcfbf" not in self.api_key:
-            logger.warning("AlienVault OTX API key missing or invalid. Returning fallback data.")
-            return self._get_fallback_data(indicator)
+        if not self.api_key:
+            logger.warning("AlienVault OTX API key missing.")
+            return self._unavailable("API key unavailable")
 
         transport = httpx.AsyncHTTPTransport(local_address='0.0.0.0')
         async with httpx.AsyncClient(transport=transport, timeout=30.0) as client:
@@ -54,19 +54,22 @@ class AlienVaultService:
                         "raw": data
                     }
                 else:
-                    logger.warning(f"OTX request failed with status {response.status_code}. Returning fallback.")
-                    return self._get_fallback_data(indicator)
+                    logger.warning(f"OTX request failed with status {response.status_code}.")
+                    return self._unavailable(f"HTTP {response.status_code}")
             except Exception as e:
-                logger.error(f"OTX query failed: {e}. Returning fallback.")
-                return self._get_fallback_data(indicator)
+                logger.error(f"OTX query failed: {e}")
+                return self._unavailable(str(e))
 
-    def _get_fallback_data(self, indicator: str) -> Dict[str, Any]:
+    def _unavailable(self, message: str) -> Dict[str, Any]:
         return {
-            "pulse_count": 24,
-            "tags": ["Emotet", "C2", "Botnet", "Malicious-IP", "Brute-Force"],
-            "malware_families": ["Emotet", "CobaltStrike"],
-            "status": "fallback",
+            "pulse_count": None,
+            "tags": [],
+            "malware_families": [],
+            "status": "unavailable",
+            "message": message,
             "raw": None
         }
+
+    _get_fallback_data = lambda self, indicator: self._unavailable("API unavailable")
 
 alienvault_service = AlienVaultService()

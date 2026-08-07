@@ -32,8 +32,8 @@ class VirusTotalService:
 
     async def _make_request(self, url: str) -> Dict[str, Any]:
         if not self.api_key or len(self.api_key) < 10:
-            logger.warning("VT API key missing. Returning fallback data.")
-            return self._get_fallback_data()
+            logger.warning("VT API key missing.")
+            return self._unavailable("API key unavailable")
 
         transport = httpx.AsyncHTTPTransport(local_address='0.0.0.0')
         async with httpx.AsyncClient(transport=transport, timeout=30.0) as client:
@@ -63,22 +63,20 @@ class VirusTotalService:
                         "raw": None
                     }
                 else:
-                    logger.warning(f"VirusTotal request failed with status {response.status_code}. Returning fallback.")
-                    return self._get_fallback_data()
+                    logger.warning(f"VirusTotal request failed with status {response.status_code}.")
+                    return self._unavailable(f"HTTP {response.status_code}")
             except Exception as e:
-                logger.error(f"VirusTotal query failed: {e}. Returning fallback.")
-                return self._get_fallback_data()
+                logger.error(f"VirusTotal query failed: {e}")
+                return self._unavailable(str(e))
 
-    def _get_fallback_data(self) -> Dict[str, Any]:
-        # Return CLEAN zeros — API failures must never inflate risk scores
+    def _unavailable(self, message: str) -> Dict[str, Any]:
         return {
-            "malicious": 0,
-            "suspicious": 0,
-            "harmless": 0,
-            "undetected": 0,
-            "reputation": 0,
-            "status": "fallback",
+            "malicious": None, "suspicious": None, "harmless": None,
+            "undetected": None, "reputation": None, "status": "unavailable",
+            "message": message,
             "raw": None
         }
+
+    _get_fallback_data = lambda self: self._unavailable("API unavailable")
 
 virustotal_service = VirusTotalService()

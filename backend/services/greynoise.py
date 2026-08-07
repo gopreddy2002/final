@@ -15,6 +15,8 @@ class GreyNoiseService:
         }
 
     async def check_ip(self, ip: str) -> Dict[str, Any]:
+        if not self.api_key:
+            return self._unavailable(ip, "API key unavailable")
         url = f"{self.base_url}/{ip}"
         
         transport = httpx.AsyncHTTPTransport(local_address='0.0.0.0')
@@ -44,21 +46,19 @@ class GreyNoiseService:
                     }
                 else:
                     logger.warning(f"GreyNoise check failed with status {response.status_code}. Returning fallback.")
-                    return self._get_fallback_data(ip)
+                    return self._unavailable(ip, f"HTTP {response.status_code}")
             except Exception as e:
                 logger.error(f"GreyNoise query failed: {e}. Returning fallback.")
-                return self._get_fallback_data(ip)
+                return self._unavailable(ip, str(e))
 
-    def _get_fallback_data(self, ip: str) -> Dict[str, Any]:
-        # Return CLEAN unknown — API failures must never inflate risk scores
+    def _unavailable(self, ip: str, message: str) -> Dict[str, Any]:
         return {
-            "noise": False,
-            "riot": False,
-            "classification": "unknown",
-            "name": "Unknown",
+            "noise": None, "riot": None, "classification": None, "name": None,
             "link": "",
-            "status": "fallback",
+            "status": "unavailable", "message": message,
             "raw": None
         }
+
+    _get_fallback_data = lambda self, ip: self._unavailable(ip, "API unavailable")
 
 greynoise_service = GreyNoiseService()

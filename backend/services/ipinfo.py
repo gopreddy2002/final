@@ -36,8 +36,8 @@ class IPInfoService:
                 response = await client.get(url)
                 if response.status_code == 200:
                     data = response.json()
-                    loc = data.get("loc", "37.751,-97.822")
-                    lat, lon = 37.751, -97.822
+                    loc = data.get("loc", "")
+                    lat, lon = None, None
                     try:
                         lat_s, lon_s = loc.split(",")
                         lat, lon = float(lat_s), float(lon_s)
@@ -46,16 +46,16 @@ class IPInfoService:
 
                     result = {
                         "ip": data.get("ip", ip),
-                        "city": data.get("city", "Unknown"),
-                        "region": data.get("region", "Unknown"),
-                        "country": data.get("country", "US"),
+                        "city": data.get("city"),
+                        "region": data.get("region"),
+                        "country": data.get("country"),
                         "loc": loc,
                         "lat": lat,
                         "lon": lon,
-                        "org": data.get("org", "Unknown ISP"),
-                        "asn": data.get("org", "").split(" ")[0] if "org" in data else "Unknown",
-                        "postal": data.get("postal", ""),
-                        "timezone": data.get("timezone", "UTC"),
+                        "org": data.get("org"),
+                        "asn": data.get("org", "").split(" ")[0] if data.get("org") else None,
+                        "postal": data.get("postal"),
+                        "timezone": data.get("timezone"),
                         "status": "success",
                         "raw": data
                     }
@@ -69,27 +69,21 @@ class IPInfoService:
                     return result
                 else:
                     logger.warning(f"IPinfo HTTP {response.status_code} for {ip}. Using fallback.")
-                    return self._get_fallback_data(ip)
+                    return self._unavailable(ip, f"HTTP {response.status_code}")
             except Exception as e:
                 logger.error(f"IPinfo query failed for {ip}: {e}. Using fallback.")
-                return self._get_fallback_data(ip)
+                return self._unavailable(ip, str(e))
 
-    def _get_fallback_data(self, ip: str) -> Dict[str, Any]:
-        # Return fallback data mock for geolocation coordinates
+    def _unavailable(self, ip: str, message: str) -> Dict[str, Any]:
         return {
             "ip": ip,
-            "city": "Ashburn",
-            "region": "Virginia",
-            "country": "US",
-            "loc": "39.0438,-77.4874",
-            "lat": 39.0438,
-            "lon": -77.4874,
-            "org": "AS16509 Amazon.com, Inc.",
-            "asn": "AS16509",
-            "postal": "20147",
-            "timezone": "America/New_York",
-            "status": "fallback",
+            "city": None, "region": None, "country": None, "loc": "",
+            "lat": None, "lon": None, "org": None, "asn": None,
+            "postal": None, "timezone": None, "status": "unavailable",
+            "message": message,
             "raw": None
         }
+
+    _get_fallback_data = lambda self, ip: self._unavailable(ip, "API unavailable")
 
 ipinfo_service = IPInfoService()

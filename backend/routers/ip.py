@@ -30,17 +30,17 @@ async def analyze_ip(payload: ScanCreate, db: Session = Depends(get_db)):
         if not ip:
             raise HTTPException(status_code=400, detail="IP indicator value cannot be empty.")
 
-        # 1. Check cache (skip if refresh=True or if cached data has stale fallback ipinfo)
+        # 1. Check cache (skip if refresh=True or if cached data is unavailable)
         cache_key = f"scan:ip:{ip}"
         if not payload.refresh:
             cached_data = cache_service.get(cache_key)
             if cached_data:
                 try:
                     parsed = json.loads(cached_data)
-                    # Invalidate cache if ipinfo is fallback (Ashburn/Virginia placeholder)
+                    # Do not reuse cached results that contain unavailable provider data.
                     ipinfo_in_cache = parsed.get("raw_data", {}).get("ipinfo", {})
-                    if ipinfo_in_cache.get("status") == "fallback":
-                        logger.info(f"Stale fallback ipinfo in cache for {ip}, forcing fresh scan.")
+                    if ipinfo_in_cache.get("status") in {"fallback", "unavailable"}:
+                        logger.info(f"Stale ipinfo in cache for {ip}, forcing fresh scan.")
                         cache_service.delete(cache_key)
                     else:
                         logger.info(f"Cache hit for IP: {ip}")
@@ -64,13 +64,13 @@ async def analyze_ip(payload: ScanCreate, db: Session = Depends(get_db)):
             )
 
             # Handle potential exceptions during parallel queries
-            vt_res = vt_res if isinstance(vt_res, dict) else virustotal_service._get_fallback_data()
-            abuse_res = abuse_res if isinstance(abuse_res, dict) else abuse_ipdb_service._get_fallback_data(ip)
-            ipinfo_res = ipinfo_res if isinstance(ipinfo_res, dict) else ipinfo_service._get_fallback_data(ip)
-            gn_res = gn_res if isinstance(gn_res, dict) else greynoise_service._get_fallback_data(ip)
-            otx_res = otx_res if isinstance(otx_res, dict) else alienvault_service._get_fallback_data(ip)
-            whoisjson_res = whoisjson_res if not isinstance(whoisjson_res, Exception) else {}
-            domainscan_res = domainscan_res if not isinstance(domainscan_res, Exception) else {}
+            vt_res = vt_res if isinstance(vt_res, dict) else virustotal_service._unavailable(str(vt_res))
+            abuse_res = abuse_res if isinstance(abuse_res, dict) else abuse_ipdb_service._unavailable(ip, str(abuse_res))
+            ipinfo_res = ipinfo_res if isinstance(ipinfo_res, dict) else ipinfo_service._unavailable(ip, str(ipinfo_res))
+            gn_res = gn_res if isinstance(gn_res, dict) else greynoise_service._unavailable(ip, str(gn_res))
+            otx_res = otx_res if isinstance(otx_res, dict) else alienvault_service._unavailable(str(otx_res))
+            whoisjson_res = whoisjson_res if not isinstance(whoisjson_res, Exception) else whoisjson_service._unavailable(str(whoisjson_res))
+            domainscan_res = domainscan_res if not isinstance(domainscan_res, Exception) else {"status": "unavailable", "message": str(domainscan_res)}
 
             logger.info(f"IPinfo for {ip}: {ipinfo_res.get('city')}, {ipinfo_res.get('country')} (status={ipinfo_res.get('status')})") 
 

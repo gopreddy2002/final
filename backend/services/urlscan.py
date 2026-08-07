@@ -18,8 +18,8 @@ class URLScanService:
         params = {"q": query, "size": 1}
 
         if not self.api_key or "019e68c2" not in self.api_key:
-            logger.warning("URLScan API key missing or invalid. Returning fallback data.")
-            return self._get_fallback_data(indicator)
+            logger.warning("URLScan API key missing or invalid.")
+            return self._unavailable("API key unavailable")
 
         transport = httpx.AsyncHTTPTransport(local_address='0.0.0.0')
         async with httpx.AsyncClient(transport=transport, timeout=30.0) as client:
@@ -54,22 +54,20 @@ class URLScanService:
                             "raw": None
                         }
                 else:
-                    logger.warning(f"URLScan search request failed with status {response.status_code}. Returning fallback.")
-                    return self._get_fallback_data(indicator)
+                    logger.warning(f"URLScan search request failed with status {response.status_code}.")
+                    return self._unavailable(f"HTTP {response.status_code}")
             except Exception as e:
-                logger.error(f"URLScan search failed: {e}. Returning fallback.")
-                return self._get_fallback_data(indicator)
+                logger.error(f"URLScan search failed: {e}")
+                return self._unavailable(str(e))
 
-    def _get_fallback_data(self, indicator: str) -> Dict[str, Any]:
+    def _unavailable(self, message: str) -> Dict[str, Any]:
         return {
-            "scan_id": "b3e34b9d-4e9d-4d7a-b50a-e3250b73142a",
-            "screenshot_url": "https://urlscan.io/screenshots/b3e34b9d-4e9d-4d7a-b50a-e3250b73142a.png",
-            "page_title": "Apache2 Ubuntu Default Page: It works",
-            "server": "Apache/2.4.41 (Ubuntu)",
-            "ip": "192.0.2.1",
-            "asn": "DIGITALOCEAN-ASN",
-            "overall_status": "fallback",
+            "scan_id": "", "screenshot_url": "", "page_title": "",
+            "server": "", "ip": "", "asn": "", "overall_status": "unavailable",
+            "message": message,
             "raw": None
         }
+
+    _get_fallback_data = lambda self, indicator: self._unavailable("API unavailable")
 
 urlscan_service = URLScanService()

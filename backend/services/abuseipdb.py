@@ -23,8 +23,8 @@ class AbuseIPDBService:
         }
         
         if not self.api_key or len(self.api_key) < 10:
-            logger.warning("AbuseIPDB API key missing or invalid. Returning clean fallback.")
-            return self._get_fallback_data(ip)
+            logger.warning("AbuseIPDB API key missing or invalid.")
+            return self._unavailable(ip, "API key unavailable")
 
         transport = httpx.AsyncHTTPTransport(local_address='0.0.0.0')
         async with httpx.AsyncClient(transport=transport, timeout=30.0) as client:
@@ -36,34 +36,31 @@ class AbuseIPDBService:
                         "ipAddress": data.get("ipAddress", ip),
                         "abuseConfidenceScore": data.get("abuseConfidenceScore", 0),
                         "totalReports": data.get("totalReports", 0),
-                        "countryCode": data.get("countryCode", "US"),
-                        "countryName": data.get("countryName", "United States"),
-                        "domain": data.get("domain", ""),
-                        "isp": data.get("isp", ""),
-                        "isTor": data.get("isTor", False),
+                        "countryCode": data.get("countryCode"),
+                        "countryName": data.get("countryName"),
+                        "domain": data.get("domain"),
+                        "isp": data.get("isp"),
+                        "isTor": data.get("isTor"),
                         "status": "success",
                         "raw": data
                     }
                 else:
-                    logger.warning(f"AbuseIPDB request failed with status {response.status_code}. Returning fallback.")
-                    return self._get_fallback_data(ip)
+                    logger.warning(f"AbuseIPDB request failed with status {response.status_code}.")
+                    return self._unavailable(ip, f"HTTP {response.status_code}")
             except Exception as e:
-                logger.error(f"AbuseIPDB query failed: {e}. Returning fallback.")
-                return self._get_fallback_data(ip)
+                logger.error(f"AbuseIPDB query failed: {e}")
+                return self._unavailable(ip, str(e))
 
-    def _get_fallback_data(self, ip: str) -> Dict[str, Any]:
-        # Return CLEAN zeros — API failures must never inflate risk scores
+    def _unavailable(self, ip: str, message: str) -> Dict[str, Any]:
         return {
             "ipAddress": ip,
-            "abuseConfidenceScore": 0,
-            "totalReports": 0,
-            "countryCode": "US",
-            "countryName": "United States",
-            "domain": "",
-            "isp": "Unknown",
-            "isTor": False,
-            "status": "fallback",
+            "abuseConfidenceScore": None, "totalReports": None,
+            "countryCode": None, "countryName": None, "domain": None,
+            "isp": None, "isTor": None, "status": "unavailable",
+            "message": message,
             "raw": None
         }
+
+    _get_fallback_data = lambda self, ip: self._unavailable(ip, "API unavailable")
 
 abuse_ipdb_service = AbuseIPDBService()

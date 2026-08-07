@@ -57,14 +57,14 @@ async def analyze_domain(payload: ScanCreate, db: Session = Depends(get_db)):
                 return_exceptions=True
             )
 
-            vt_res = vt_res if not isinstance(vt_res, Exception) else virustotal_service._get_fallback_data()
-            urlscan_res = urlscan_res if not isinstance(urlscan_res, Exception) else urlscan_service._get_fallback_data(domain)
-            otx_res = otx_res if not isinstance(otx_res, Exception) else alienvault_service._get_fallback_data(domain)
-            dns_res = dns_res if not isinstance(dns_res, Exception) else {"A": [], "MX": [], "TXT": [], "NS": []}
-            whois_res = whois_res if not isinstance(whois_res, Exception) else {"registrar": "Unknown", "creation_date": "", "expiration_date": "", "registrant_org": ""}
-            ssl_res = ssl_res if not isinstance(ssl_res, Exception) else {"issuer": "Unknown", "subject": domain, "valid_from": "", "valid_to": "", "serial_number": "", "version": 3}
-            whoisjson_res = whoisjson_res if not isinstance(whoisjson_res, Exception) else {}
-            domainscan_res = domainscan_res if not isinstance(domainscan_res, Exception) else {}
+            vt_res = vt_res if not isinstance(vt_res, Exception) else virustotal_service._unavailable(str(vt_res))
+            urlscan_res = urlscan_res if not isinstance(urlscan_res, Exception) else urlscan_service._unavailable(str(urlscan_res))
+            otx_res = otx_res if not isinstance(otx_res, Exception) else alienvault_service._unavailable(str(otx_res))
+            dns_res = dns_res if not isinstance(dns_res, Exception) else {"A": [], "MX": [], "TXT": [], "NS": [], "status": "unavailable", "message": str(dns_res)}
+            whois_res = whois_res if not isinstance(whois_res, Exception) else {"registrar": None, "creation_date": None, "expiration_date": None, "registrant_org": None, "status": "unavailable", "message": str(whois_res)}
+            ssl_res = ssl_res if not isinstance(ssl_res, Exception) else {"issuer": None, "subject": None, "valid_from": None, "valid_to": None, "serial_number": None, "version": None, "status": "unavailable", "message": str(ssl_res)}
+            whoisjson_res = whoisjson_res if not isinstance(whoisjson_res, Exception) else whoisjson_service._unavailable(str(whoisjson_res))
+            domainscan_res = domainscan_res if not isinstance(domainscan_res, Exception) else {"status": "unavailable", "message": str(domainscan_res), "performance_metrics": {}, "ai_readiness": {}, "bot_access_matrix": {}, "metadata_validation": {}, "network_path_health": None, "live_browser_rendering": {}}
 
         except Exception as e:
             logger.error(f"[domain] Parallel lookups failed: {e}", exc_info=True)

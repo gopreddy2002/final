@@ -49,8 +49,8 @@ async def analyze_hash(payload: ScanCreate, db: Session = Depends(get_db)):
                 return_exceptions=True
             )
 
-            vt_res = vt_res if not isinstance(vt_res, Exception) else virustotal_service._get_fallback_data()
-            otx_res = otx_res if not isinstance(otx_res, Exception) else alienvault_service._get_fallback_data(file_hash)
+            vt_res = vt_res if not isinstance(vt_res, Exception) else virustotal_service._unavailable(str(vt_res))
+            otx_res = otx_res if not isinstance(otx_res, Exception) else alienvault_service._unavailable(str(otx_res))
 
         except Exception as e:
             logger.error(f"[hash] Parallel lookups failed: {e}", exc_info=True)

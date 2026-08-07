@@ -368,14 +368,10 @@ def get_dashboard_stats(db: Session = Depends(get_db)):
                 "low": int((low_risk_count / total_all_scans) * 100)
             }
         else:
-            dist = {"critical": 25, "high": 35, "medium": 30, "low": 10}
+            dist = {"critical": 0, "high": 0, "medium": 0, "low": 0}
 
         # 8. Malware prevalence ranking
-        malware_prevalence = [
-            {"name": "Ransom.LockBit", "percentage": 82, "trend": "up"},
-            {"name": "Emotet.Botnet", "percentage": 65, "trend": "down"},
-            {"name": "AgentTesla.Spy", "percentage": 48, "trend": "up"}
-        ]
+        malware_prevalence = []
 
         stats = DashboardStats(
             total_scans_24h=scans_count,

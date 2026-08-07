@@ -53,11 +53,11 @@ async def analyze_url(payload: ScanCreate, db: Session = Depends(get_db)):
                 return_exceptions=True
             )
 
-            vt_res = vt_res if not isinstance(vt_res, Exception) else virustotal_service._get_fallback_data()
-            urlscan_res = urlscan_res if not isinstance(urlscan_res, Exception) else urlscan_service._get_fallback_data(target_url)
-            otx_res = otx_res if not isinstance(otx_res, Exception) else alienvault_service._get_fallback_data(target_url)
-            whoisjson_res = whoisjson_res if not isinstance(whoisjson_res, Exception) else {}
-            domainscan_res = domainscan_res if not isinstance(domainscan_res, Exception) else {}
+            vt_res = vt_res if not isinstance(vt_res, Exception) else virustotal_service._unavailable(str(vt_res))
+            urlscan_res = urlscan_res if not isinstance(urlscan_res, Exception) else urlscan_service._unavailable(str(urlscan_res))
+            otx_res = otx_res if not isinstance(otx_res, Exception) else alienvault_service._unavailable(str(otx_res))
+            whoisjson_res = whoisjson_res if not isinstance(whoisjson_res, Exception) else whoisjson_service._unavailable(str(whoisjson_res))
+            domainscan_res = domainscan_res if not isinstance(domainscan_res, Exception) else {"status": "unavailable", "message": str(domainscan_res)}
 
         except Exception as e:
             logger.error(f"[url] Parallel lookups failed: {e}", exc_info=True)

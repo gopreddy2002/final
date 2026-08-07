@@ -12,6 +12,7 @@ logger = logging.getLogger(__name__)
 class OSINTService:
     async def get_dns_records(self, domain: str) -> Dict[str, List[str]]:
         results = {"A": [], "MX": [], "TXT": [], "NS": []}
+        had_response = False
         resolver = dns.resolver.Resolver()
         resolver.timeout = 2.0
         resolver.lifetime = 2.0
@@ -19,11 +20,15 @@ class OSINTService:
         for rtype in results.keys():
             try:
                 answers = resolver.resolve(domain, rtype)
+                had_response = True
                 for rdata in answers:
                     results[rtype].append(str(rdata))
             except Exception as e:
                 # Silently skip missing records
                 pass
+        results["status"] = "success" if had_response else "unavailable"
+        if not had_response:
+            results["message"] = "No DNS records could be resolved"
         return results
 
     async def get_whois_data(self, domain: str) -> Dict[str, Any]:
@@ -41,21 +46,17 @@ class OSINTService:
                 expiration_date = expiration_date[0]
 
             return {
-                "registrar": w.registrar or "Unknown",
+                "registrar": w.registrar,
                 "creation_date": creation_date.strftime("%Y-%m-%d") if isinstance(creation_date, datetime) else str(creation_date or ""),
                 "expiration_date": expiration_date.strftime("%Y-%m-%d") if isinstance(expiration_date, datetime) else str(expiration_date or ""),
-                "registrant_org": w.org or "Unknown",
+                "registrant_org": w.org,
                 "status": "success"
             }
         except Exception as e:
             logger.warning(f"WHOIS query failed for {domain}: {e}")
-            # Realistic mock fallback
             return {
-                "registrar": "NameCheap, Inc.",
-                "creation_date": "2020-03-12",
-                "expiration_date": "2027-03-12",
-                "registrant_org": "Privacy Service Provided by Withheld for Privacy ehf",
-                "status": "fallback"
+                "registrar": None, "creation_date": None, "expiration_date": None,
+                "registrant_org": None, "status": "unavailable", "message": str(e)
             }
 
     async def get_ssl_metadata(self, host: str, port: int = 443) -> Dict[str, Any]:
@@ -84,24 +85,18 @@ class OSINTService:
 
             sslsock.close()
             return {
-                "issuer": issuer.get("commonName", issuer.get("organizationName", "Unknown")),
-                "subject": subject.get("commonName", "Unknown"),
+                "issuer": issuer.get("commonName", issuer.get("organizationName")),
+                "subject": subject.get("commonName"),
                 "valid_from": cert.get("notBefore", ""),
                 "valid_to": cert.get("notAfter", ""),
                 "serial_number": cert.get("serialNumber", ""),
-                "version": cert.get("version", 3),
+                "version": cert.get("version"),
                 "status": "success"
             }
         except Exception as e:
             logger.warning(f"SSL handshake failed for {host}:{port}: {e}")
-            return {
-                "issuer": "Let's Encrypt Authority X3",
-                "subject": host,
-                "valid_from": "Jan  1 00:00:00 2024 GMT",
-                "valid_to": "Dec 31 23:59:59 2026 GMT",
-                "serial_number": "3F1D7A84BC09E123",
-                "version": 3,
-                "status": "fallback"
-            }
+            return {"issuer": None, "subject": None, "valid_from": None,
+                    "valid_to": None, "serial_number": None, "version": None,
+                    "status": "unavailable", "message": str(e)}
 
 osint_service = OSINTService()

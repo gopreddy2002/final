@@ -23,8 +23,8 @@ class RiskEngine:
             
             # Sometimes VT data is passed as the stats directly (depending on how threat_intel.py parses it)
             if not stats:
-                vt_malicious = vt_data.get("malicious", 0)
-                vt_total = vt_data.get("malicious", 0) + vt_data.get("harmless", 0) + vt_data.get("suspicious", 0) + vt_data.get("undetected", 0)
+                vt_malicious = vt_data.get("malicious") or 0
+                vt_total = sum(vt_data.get(k) or 0 for k in ("malicious", "harmless", "suspicious", "undetected"))
             else:
                 vt_malicious = stats.get("malicious", 0)
                 vt_total = stats.get("total", 0)
@@ -47,7 +47,7 @@ class RiskEngine:
             abuse_score = abuse_data.get(
                 "data", {}).get("abuseConfidenceScore", 0)
             if not abuse_score:
-                abuse_score = abuse_data.get("abuseConfidenceScore", 0)
+                abuse_score = abuse_data.get("abuseConfidenceScore") or 0
         except:
             abuse_score = 0
         reasons.append(f"Abuse: {abuse_score}%")
@@ -56,9 +56,10 @@ class RiskEngine:
         gn_score = 0
         classification = "unknown"
         try:
-            classification = greynoise_data.get(
-                "classification", "unknown")
-            if classification == "benign":
+            classification = greynoise_data.get("classification") or "unknown"
+            if not greynoise_data or greynoise_data.get("status") == "unavailable":
+                gn_score = 0
+            elif classification == "benign":
                 gn_score = 0
             elif classification == "malicious":
                 gn_score = 100
