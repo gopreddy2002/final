@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: threatmap-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: VIRUSTOTAL_API_KEY
+        sync: false
+      - key: ABUSEIPDB_API_KEY
+        sync: false
+      - key: IPINFO_API_TOKEN
+        sync: false
+      - key: GREYNOISE_API_KEY
+        sync: false
+      - key: ALIENVAULT_API_KEY
+        sync: false
+      - key: URLSCAN_API_KEY
+        sync: false
+      - key: SHODAN_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
