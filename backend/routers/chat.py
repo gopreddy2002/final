@@ -1,5 +1,5 @@
 from fastapi import APIRouter, HTTPException, UploadFile, File, Form
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import List, Dict, Any
 from services.groq_service import chat_with_ai, chat_with_image
 import base64
@@ -8,7 +8,7 @@ router = APIRouter()
 
 class ChatRequest(BaseModel):
     message: str
-    history: List[Dict[str, Any]] = []
+    history: List[Dict[str, Any]] = Field(default_factory=list)
     model: str = "openai/gpt-oss-120b"
 
 class ChatResponse(BaseModel):
