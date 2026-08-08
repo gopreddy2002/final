@@ -16,11 +16,11 @@ class Settings(BaseSettings):
     
     # Redis Cache (Upstash)
     REDIS_URL: str = Field(
-        default="your url",
+        default="",
         description="Redis connection URL"
     )
-    UPSTASH_REDIS_REST_URL: str = "your_url"
-    UPSTASH_REDIS_REST_TOKEN: str = "your_link"
+    UPSTASH_REDIS_REST_URL: str = ""
+    UPSTASH_REDIS_REST_TOKEN: str = ""
     
     # Security API Keys (Defaulted to the provided keys for zero-setup ease of evaluation)
     VIRUSTOTAL_API_KEY: str = "YOUR_API_KEY"
